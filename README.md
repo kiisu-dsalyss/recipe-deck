@@ -67,7 +67,7 @@ Stop / force-kill always tears down the managed child. For cluster runs, Recipe 
 - **Auto-start** the last recipe when the Deck process starts (`.current-recipe`).
 - **Auto-restart** on unexpected exit: stay in `ERROR`, show a **30 s circular countdown**, then relaunch the same stem (cancelled on intentional stop/kill). Toolbar glyphs sit beside Play.
 - **Sparkrun cluster runner** for multi-node recipes (see [Solo vs sparkrun-cluster](#solo-vs-sparkrun-cluster)).
-- **Stack update panel** (header layers glyph): shows runner image / sparkrun / spark-vllm-docker freshness; **Update** per component or **Update all** outdated ones; fans out to every host in the configured sparkrun cluster; snapshots before mutate; **rollback**. Glyph badge when updates are available. Dev-only `STACK_UPDATE_MOCK=1` previews the UI with fixture data.
+- **Stack update panel** (header layers glyph): shows runner image / sparkrun / spark-vllm-docker freshness; **Update** per component or **Update all** outdated ones; fans out to every host in the configured sparkrun cluster (peer image copy prefers CX7/200G addresses from the cluster manifest when reachable, otherwise management LAN); snapshots before mutate; **rollback**. Glyph badge when updates are available. Dev-only `STACK_UPDATE_MOCK=1` previews the UI with fixture data.
 - **UI:** Frosted **glass** panels; **floating dots** background (focal point follows the pointer; smooth drift when the pointer leaves the page; **`prefers-reduced-motion`** freezes the focal point). **Simple UI** in Settings disables dots and header aurora.
 
 ---

@@ -94,7 +94,7 @@ tests/          -- node:test unit tests (critical helpers only)
 - **Lolipop archive**: `scripts/llm-archive` + `scripts/sparkrun-with-archive` resolve NVMe → `/mnt/Lolipop/hf-archive` → Hugging Face before serve. See [docs/LLM-ARCHIVE.md](docs/LLM-ARCHIVE.md). Do not set `HF_HOME` to the USB disk.
 - **Host CPU chip**: Header shows `CPU · N%` from `/proc/stat` alongside the Disk and GPU chips (Linux only; `n/a` on other platforms).
 - **House cluster examples** (live under `$SPARK_VLLM_ROOT/recipes/cluster/`, not in this npm tree): `qwen38-flash-next-nvfp4-ep-mtp3-1m-tp2-vllm` (vision + YaRN 1M), `deepseek-v4-flash-0731-dspark-1m-tp2-vllm` (text 1M).
-- **Stack updates:** header glyph → modal. Status compares Hub digests / PyPI / git. Per-component or full-stack update; snapshots under `LOG_DIR/stack-snapshots/`, runs `build-and-copy.sh`, copies to sparkrun peers, updates sparkrun. Rollback restores the snapshot. `STACK_UPDATE_MOCK=1` for local UI preview only. Do not hardcode host IPs or usernames — discover from sparkrun cluster config.
+- **Stack updates:** header glyph → modal. Status compares Hub digests / PyPI / git. Per-component or full-stack update; snapshots under `LOG_DIR/stack-snapshots/`, runs `build-and-copy.sh`, copies to sparkrun peers (prefer CX7/high-speed IPs from cluster manifest when SSH-reachable, else management hosts), updates sparkrun. Rollback restores the snapshot. `STACK_UPDATE_MOCK=1` for local UI preview only. Do not hardcode host IPs or usernames — discover from sparkrun cluster config / manifest.
 
 ## Config file hierarchy
 

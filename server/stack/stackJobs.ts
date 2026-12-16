@@ -17,6 +17,7 @@ import {
 } from "./stackConstants.js";
 import { execCapture, spawnLogged, sshCapture } from "./stackExec.js";
 import { resolveStackPeers } from "./stackPeers.js";
+import { resolvePeerCopyTargets } from "./stackPeerTransfer.js";
 import {
   backupScriptFiles,
   restoreScriptFiles,
@@ -168,7 +169,14 @@ async function updateImages(
     await ensureDockerImageAliases(cfg.dockerImageAliases);
   }
   if (peers.remoteHosts.length > 0) {
-    const hosts = peers.remoteHosts.map((h) => h.id).join(",");
+    const targets = await resolvePeerCopyTargets(cfg, peers, log);
+    if (targets.length === 0) return;
+    const hosts = targets.map((t) => t.copyHost).join(",");
+    for (const t of targets) {
+      log(
+        `copy-to ${t.copyHost} (${t.path}${t.path === "cx7" ? ` via mgmt ${t.managementHost}` : ""})`,
+      );
+    }
     const args = [
       "-t",
       TRACKED_IMAGE_TAG,
