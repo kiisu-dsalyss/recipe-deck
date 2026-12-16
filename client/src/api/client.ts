@@ -8,6 +8,9 @@ import {
   type FullStatePayload,
   type HfTokenPayload,
   type CurrentRecipeState,
+  type StackComponentId,
+  type StackJobPayload,
+  type StackStatusPayload,
 } from "../../../types/index.js";
 
 export type {
@@ -255,4 +258,48 @@ export async function toggleAutoRestart(autoRestart: boolean): Promise<void> {
     const j = (await r.json().catch(() => ({}))) as { error?: string };
     throw new Error(j.error ?? `auto-restart toggle ${r.status}`);
   }
+}
+
+export async function fetchStackStatus(refresh = false): Promise<StackStatusPayload> {
+  const q = refresh ? "?refresh=1" : "";
+  const r = await fetch(`/api/stack/status${q}`);
+  if (!r.ok) {
+    const j = (await r.json().catch(() => ({}))) as { error?: string };
+    throw new Error(j.error ?? `stack status ${r.status}`);
+  }
+  return r.json() as Promise<StackStatusPayload>;
+}
+
+export async function startStackUpdate(body?: {
+  components?: StackComponentId[];
+  includeScripts?: boolean;
+}): Promise<StackJobPayload> {
+  const r = await fetch("/api/stack/update", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body ?? {}),
+  });
+  if (!r.ok) {
+    const j = (await r.json().catch(() => ({}))) as { error?: string };
+    throw new Error(j.error ?? `stack update ${r.status}`);
+  }
+  return r.json() as Promise<StackJobPayload>;
+}
+
+export async function startStackRollback(): Promise<StackJobPayload> {
+  const r = await fetch("/api/stack/rollback", { method: "POST" });
+  if (!r.ok) {
+    const j = (await r.json().catch(() => ({}))) as { error?: string };
+    throw new Error(j.error ?? `stack rollback ${r.status}`);
+  }
+  return r.json() as Promise<StackJobPayload>;
+}
+
+export async function cancelStackJob(): Promise<StackJobPayload> {
+  const r = await fetch("/api/stack/cancel", { method: "POST" });
+  if (!r.ok) {
+    const j = (await r.json().catch(() => ({}))) as { error?: string };
+    throw new Error(j.error ?? `stack cancel ${r.status}`);
+  }
+  return r.json() as Promise<StackJobPayload>;
 }

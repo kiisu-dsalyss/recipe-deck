@@ -4,6 +4,7 @@ import * as api from "./api/client";
 import { AppEditorPane } from "./components/app/AppEditorPane";
 import { AppHealthyCarousel } from "./components/app/AppHealthyCarousel";
 import { AppModalStack } from "./components/app/AppModalStack";
+import type { StackConfirm } from "./components/app/StackConfirmModals";
 import { Header } from "./components/shell/Header";
 import { RunningModelPanel } from "./components/runner/RunningModelPanel";
 import { FloatingDotsBackground } from "./components/shell/FloatingDotsBackground";
@@ -53,8 +54,14 @@ export function App(): ReactElement {
 
   const [pendingForce, setPendingForce] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [stackOpen, setStackOpen] = useState(false);
+  const [stackConfirm, setStackConfirm] = useState<StackConfirm | null>(null);
   const [serverSettingsOpen, setServerSettingsOpen] = useState(false);
   const [hfDraft, setHfDraft] = useState("");
+  const [stackStatus, setStackStatus] = useState(p?.stackStatus ?? null);
+  const [stackStatusLoading, setStackStatusLoading] = useState(false);
+  const [stackStatusError, setStackStatusError] = useState<string | null>(null);
+  const [stackLogText, setStackLogText] = useState("");
 
   useEffect(() => {
     if (deck.hfToken !== undefined) {
@@ -68,6 +75,35 @@ export function App(): ReactElement {
       setAutoRestartEnabled(deck.autoStart.autoRestart);
     }
   }, [deck.autoStart]);
+
+  useEffect(() => {
+    if (p?.stackStatus) {
+      setStackStatus(p.stackStatus);
+    }
+  }, [p?.stackStatus]);
+
+  useEffect(() => {
+    setStackLogText(deck.stackLogs);
+  }, [deck.stackLogs]);
+
+  const refreshStackStatus = useCallback(async (force = true) => {
+    setStackStatusLoading(true);
+    setStackStatusError(null);
+    try {
+      const s = await api.fetchStackStatus(force);
+      setStackStatus(s);
+    } catch (e) {
+      setStackStatusError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setStackStatusLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (stackOpen) {
+      void refreshStackStatus(true);
+    }
+  }, [stackOpen, refreshStackStatus]);
 
   const submitHf = useCallback(async () => {
     await deck.saveHf(hfDraft.trim());
@@ -205,6 +241,11 @@ export function App(): ReactElement {
           onToggleTheme={toggleTheme}
           onOpenServerSettings={() => setServerSettingsOpen(true)}
           onOpenHelp={() => setHelpOpen(true)}
+          onOpenStackUpdate={() => setStackOpen(true)}
+          stackOutdated={Boolean(
+            (stackStatus ?? p?.stackStatus)?.anyOutdated,
+          )}
+          stackBusy={(stackStatus ?? p?.stackStatus)?.job.phase === "running"}
         />
       </div>
       <main className={styles.mainScroll}>
@@ -261,6 +302,41 @@ export function App(): ReactElement {
       <AppModalStack
         helpOpen={helpOpen}
         onCloseHelp={() => setHelpOpen(false)}
+        stackOpen={stackOpen}
+        onCloseStack={() => setStackOpen(false)}
+        stackStatus={stackStatus}
+        stackStatusLoading={stackStatusLoading}
+        stackStatusError={stackStatusError}
+        stackLogText={stackLogText}
+        onRefreshStack={() => {
+          void refreshStackStatus(true);
+        }}
+        onRequestStackUpdate={(target) => setStackConfirm({ kind: "update", target })}
+        onRequestStackRollback={() => setStackConfirm({ kind: "rollback" })}
+        onCancelStackJob={() => {
+          void api.cancelStackJob().then(() => refreshStackStatus(true));
+        }}
+        stackConfirm={stackConfirm}
+        onCancelStackConfirm={() => setStackConfirm(null)}
+        onConfirmStackUpdate={(target) => {
+          setStackConfirm(null);
+          const body = target === "all" ? {} : { components: target };
+          void api
+            .startStackUpdate(body)
+            .then(() => refreshStackStatus(true))
+            .catch((e) => {
+              setStackStatusError(e instanceof Error ? e.message : String(e));
+            });
+        }}
+        onConfirmStackRollback={() => {
+          setStackConfirm(null);
+          void api
+            .startStackRollback()
+            .then(() => refreshStackStatus(true))
+            .catch((e) => {
+              setStackStatusError(e instanceof Error ? e.message : String(e));
+            });
+        }}
         serverSettingsOpen={serverSettingsOpen}
         onCloseServerSettings={() => setServerSettingsOpen(false)}
         appSettings={deck.appSettings}
@@ -276,25 +352,18 @@ export function App(): ReactElement {
         autoStartState={deck.autoStart}
         onAutoStartChange={deck.saveAutoStart}
         pendingForce={pendingForce}
-        onCancelForce={() => {
-          setPendingForce(false);
-        }}
+        onCancelForce={() => setPendingForce(false)}
         onConfirmForce={() => {
           setPendingForce(false);
           void deck.forceKill();
         }}
         deleteConfirmStem={editor.deleteConfirmStem}
-        onCancelDelete={() => {
-          editor.setDeleteConfirmStem(null);
-        }}
-        onConfirmDelete={() => {
-          void editor.handleConfirmDeleteRecipe();
-        }}
+        onCancelDelete={() => editor.setDeleteConfirmStem(null)}
+        onConfirmDelete={() => void editor.handleConfirmDeleteRecipe()}
         recipes={p?.recipes ?? []}
         dirty={editor.dirty}
         stem={editor.stem}
       />
-
       </div>
     </>
   );

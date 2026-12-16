@@ -4,6 +4,8 @@ client/dist/
 .env
 .current-recipe
 operator.local.env
+# Local stub for STACK_UPDATE_MOCK=1 without a real spark-vllm-docker tree
+.mock-spark-vllm/
 *.log
 .DS_Store
 

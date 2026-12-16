@@ -34,6 +34,7 @@ import { tryAutoStart } from "./deckAutoStart.js";
 import { pollBootingModelCache } from "./deckModelCache.js";
 import type { DeckFullStatePayload } from "./deckService.types.js";
 import type { ModelCacheProgress } from "../types/index.js";
+import { StackService } from "./stack/stackService.js";
 
 export type { DeckFullStatePayload } from "./deckService.types.js";
 
@@ -41,6 +42,7 @@ export class DeckService {
   readonly paths: Paths;
   /** Single managed vLLM process (wire id `RUNNER_API_SLOT` / JSON `slots.a`). */
   readonly runner: SlotController;
+  readonly stack: StackService;
   private readonly usageStatsPath: string;
   private recipeRunCounts: Record<string, number> = {};
   private recipes: RecipeListItem[] = [];
@@ -59,6 +61,7 @@ export class DeckService {
     readonly cfg: AppConfig,
     broadcastLog: LogBroadcast,
     private readonly broadcastState: StateBroadcast,
+    broadcastStackLog: (line: string) => void = () => {},
   ) {
     ensureDir(cfg.logDir);
     this.usageStatsPath = path.join(cfg.logDir, "recipe-run-counts.json");
@@ -71,6 +74,10 @@ export class DeckService {
       broadcastLog,
       broadcastState,
     );
+    this.stack = new StackService(cfg, broadcastStackLog, broadcastState, () => {
+      const p = this.runner.getPhase();
+      return p === "BOOTING" || p === "HEALTHY";
+    });
   }
 
   async init(): Promise<void> {
@@ -123,6 +130,7 @@ export class DeckService {
       void this.refreshModelCacheProgress();
     }, this.cfg.modelCachePollIntervalMs);
     void this.refreshModelCacheProgress();
+    this.stack.startBackgroundRefresh();
   }
 
   private async refreshModelCacheProgress(): Promise<void> {
@@ -351,10 +359,10 @@ export class DeckService {
         runRecipeSh: this.cfg.runRecipeSh,
         envFile: this.cfg.envFile,
       },
+      stackStatus: this.stack.getCachedStatus(),
     };
   }
 
-  /** Re-probe vLLM `/v1/models` and `docker ps` for the managed runner (e.g. after `docker stop`). */
   async refreshLiveDiscovery(): Promise<void> {
     await this.probeLiveEndpoints();
     this.broadcastState();
@@ -386,6 +394,7 @@ export class DeckService {
     if (this.gpuTimer) clearInterval(this.gpuTimer);
     if (this.vllmTimer) clearInterval(this.vllmTimer);
     if (this.modelCacheTimer) clearInterval(this.modelCacheTimer);
+    this.stack.stopBackgroundRefresh();
     this.runner.close();
   }
 }

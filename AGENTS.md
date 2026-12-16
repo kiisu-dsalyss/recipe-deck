@@ -56,6 +56,7 @@ tests/          -- node:test unit tests (critical helpers only)
    - `GET/POST /api/settings/app` — app settings (ports, regex, intervals)
    - `POST /api/service/restart` — systemd restart (production)
    - `GET/POST /api/docker/*` — container management
+   - `GET/POST /api/stack/*` — inference stack status, update, rollback, cancel (cluster-aware; peers from sparkrun cluster YAML)
    - `GET/POST /api/settings/auto-start` — read/write `.current-recipe` state (recipe stem + auto-start + auto-restart flags)
    - `POST /api/settings/auto-start/toggle` — toggle auto-start flag only
    - `POST /api/settings/auto-restart/toggle` — toggle auto-restart flag only
@@ -93,6 +94,7 @@ tests/          -- node:test unit tests (critical helpers only)
 - **Lolipop archive**: `scripts/llm-archive` + `scripts/sparkrun-with-archive` resolve NVMe → `/mnt/Lolipop/hf-archive` → Hugging Face before serve. See [docs/LLM-ARCHIVE.md](docs/LLM-ARCHIVE.md). Do not set `HF_HOME` to the USB disk.
 - **Host CPU chip**: Header shows `CPU · N%` from `/proc/stat` alongside the Disk and GPU chips (Linux only; `n/a` on other platforms).
 - **House cluster examples** (live under `$SPARK_VLLM_ROOT/recipes/cluster/`, not in this npm tree): `qwen38-flash-next-nvfp4-ep-mtp3-1m-tp2-vllm` (vision + YaRN 1M), `deepseek-v4-flash-0731-dspark-1m-tp2-vllm` (text 1M).
+- **Stack updates:** header glyph → modal. Status compares Hub digests / PyPI / git. Per-component or full-stack update; snapshots under `LOG_DIR/stack-snapshots/`, runs `build-and-copy.sh`, copies to sparkrun peers, updates sparkrun. Rollback restores the snapshot. `STACK_UPDATE_MOCK=1` for local UI preview only. Do not hardcode host IPs or usernames — discover from sparkrun cluster config.
 
 ## Config file hierarchy
 

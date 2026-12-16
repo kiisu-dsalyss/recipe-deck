@@ -41,6 +41,9 @@ async function main(): Promise<void> {
     () => {
       hubRef.current?.broadcastState();
     },
+    (line: string) => {
+      hubRef.current?.broadcastStackLog(line);
+    },
   );
   await deck.init();
 

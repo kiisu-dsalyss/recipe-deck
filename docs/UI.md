@@ -40,6 +40,7 @@ Operator-facing notes for **layout, theming, and DRY** in the React client. For 
 
 - **Upstream repo URL** for links and About copy: import **`SPARK_VLLM_DOCKER_REPO_URL`** from **`client/src/constants/upstream.ts`** (same as [`spark-vllm-docker` on GitHub](https://github.com/eugr/spark-vllm-docker)) — do not duplicate the URL string in components.
 - **API** calls: centralize in **`client/src/api/client.ts`**.
+- **Stack update glyph** (header, left of Settings): opens **`StackUpdateModal`**. Per-row **Update** or footer **Update all** (outdated only). Outdated badge when Hub/PyPI diverge or a peer is missing the image. Dev preview: `STACK_UPDATE_MOCK=1`.
 
 ## Lint and format
 

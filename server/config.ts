@@ -39,12 +39,21 @@ function listenHost(): string {
   return raw;
 }
 
+function stackUpdateMockEnabled(): boolean {
+  const v = process.env.STACK_UPDATE_MOCK?.trim().toLowerCase();
+  return v === "1" || v === "true" || v === "yes";
+}
+
 function requireRoot(): string {
-  const r = process.env.SPARK_VLLM_ROOT;
-  if (!r) {
-    throw new Error("SPARK_VLLM_ROOT is required");
+  const r = process.env.SPARK_VLLM_ROOT?.trim();
+  if (r) {
+    return path.resolve(r);
   }
-  return path.resolve(r);
+  // Dev UI preview without a real spark-vllm-docker checkout.
+  if (stackUpdateMockEnabled()) {
+    return path.resolve(process.cwd(), ".mock-spark-vllm");
+  }
+  throw new Error("SPARK_VLLM_ROOT is required");
 }
 
 /** Absolute path from env `name`, or `defaultAbs` when unset/empty. */

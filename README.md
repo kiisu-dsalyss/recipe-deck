@@ -67,6 +67,7 @@ Stop / force-kill always tears down the managed child. For cluster runs, Recipe 
 - **Auto-start** the last recipe when the Deck process starts (`.current-recipe`).
 - **Auto-restart** on unexpected exit: stay in `ERROR`, show a **30 s circular countdown**, then relaunch the same stem (cancelled on intentional stop/kill). Toolbar glyphs sit beside Play.
 - **Sparkrun cluster runner** for multi-node recipes (see [Solo vs sparkrun-cluster](#solo-vs-sparkrun-cluster)).
+- **Stack update panel** (header layers glyph): shows runner image / sparkrun / spark-vllm-docker freshness; **Update** per component or **Update all** outdated ones; fans out to every host in the configured sparkrun cluster; snapshots before mutate; **rollback**. Glyph badge when updates are available. Dev-only `STACK_UPDATE_MOCK=1` previews the UI with fixture data.
 - **UI:** Frosted **glass** panels; **floating dots** background (focal point follows the pointer; smooth drift when the pointer leaves the page; **`prefers-reduced-motion`** freezes the focal point). **Simple UI** in Settings disables dots and header aurora.
 
 ---
@@ -383,12 +384,17 @@ The example unit may reference **`EnvironmentFile=%h/.../recipe-deck/.env`**. Us
 | `POST` | `/api/settings/auto-start/toggle` | Flip auto-start only |
 | `POST` | `/api/settings/auto-restart/toggle` | Flip auto-restart only |
 | `POST` | `/api/service/restart` | User systemd restart of the Recipe Deck unit (production; optional **`RECIPE_DECK_SYSTEMD_UNIT`**) |
+| `GET` | `/api/stack/status` | Inference stack freshness (images / sparkrun / scripts) across sparkrun cluster hosts; `?refresh=1` forces Hub/PyPI probes |
+| `POST` | `/api/stack/update` | Snapshot then update outdated components; fans out to cluster peers. Body optional: `{ components?, includeScripts? }` |
+| `POST` | `/api/stack/rollback` | Restore last snapshot on head + peers |
+| `POST` | `/api/stack/cancel` | Cancel in-flight stack job |
+| `GET` | `/api/stack/job` | Current stack job phase |
 
 ---
 
 ## WebSocket
 
-- **`GET /ws`** — JSON lines: `{ type: "log", ... }`, `{ type: "state", ... }` (see server implementation for full shapes). State payloads include the same slot fields as **`GET /api/state`** (phase, countdown timestamps, metrics chips).
+- **`GET /ws`** — JSON lines: `{ type: "log", ... }`, `{ type: "state", ... }`, `{ type: "stack_log", ... }` (see server implementation for full shapes). State payloads include the same slot fields as **`GET /api/state`** (phase, countdown timestamps, metrics chips, optional `stackStatus`).
 
 ---
 

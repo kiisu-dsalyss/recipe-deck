@@ -1,4 +1,5 @@
 import type { SlotId, SlotSnapshot } from "./slot.js";
+import type { StackStatusPayload } from "./stack.js";
 
 /** Resolved paths from the server (same sources as `HF_TOKEN`: `$SPARK_VLLM_ROOT/.env` + process env). */
 export interface RecipeDeckPathsPayload {
@@ -131,6 +132,8 @@ export interface FullStatePayload {
   modelCacheProgress?: ModelCacheProgress | null;
   modelCachePollIntervalMs?: number;
   recipePaths?: RecipeDeckPathsPayload;
+  /** Compact stack status for header glyph (may be stale cache). */
+  stackStatus?: StackStatusPayload | null;
 }
 
 export interface HfTokenPayload {

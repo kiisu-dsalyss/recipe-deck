@@ -4,6 +4,7 @@ import type {
   RecipeListItem,
   MetricsPayload,
   SlotSnapshot,
+  StackStatusPayload,
 } from "../types/index.js";
 
 /** Single object for GET /api/state and WebSocket `state` messages (keep in sync). */
@@ -18,4 +19,6 @@ export interface DeckFullStatePayload {
   /** Matches `MODEL_CACHE_POLL_MS` (for client polling while booting). */
   modelCachePollIntervalMs: number;
   recipePaths: RecipeDeckPathsPayload;
+  /** Cached stack update status for the header glyph (null until first probe). */
+  stackStatus: StackStatusPayload | null;
 }

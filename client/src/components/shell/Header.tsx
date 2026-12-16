@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import { formatListenDisplay } from "../../../../shared/formatListenDisplay";
 import type { HeaderProps } from "./Header.types";
 import { HeaderCacheStrip } from "./HeaderCacheStrip";
-import { IconGear, IconMoon, IconSun } from "./HeaderIcons";
+import { IconGear, IconMoon, IconStackUpdate, IconSun } from "./HeaderIcons";
 import { DiskUsedStat, LocalAccelStack, RemoteAccelStacks } from "./HeaderStats";
 import styles from "./Header.module.css";
 
@@ -18,6 +18,9 @@ export function Header(props: HeaderProps): ReactElement {
     onToggleTheme,
     onOpenServerSettings,
     onOpenHelp,
+    onOpenStackUpdate,
+    stackOutdated,
+    stackBusy,
   } = props;
   return (
     <header className={styles.header}>
@@ -34,6 +37,20 @@ export function Header(props: HeaderProps): ReactElement {
       </div>
       <HeaderCacheStrip cache={modelCacheProgress} />
       <div className={styles.strip}>
+        <button
+          type="button"
+          className={`${styles.stackBtn}${stackBusy ? ` ${styles.stackBtnBusy}` : ""}`}
+          onClick={onOpenStackUpdate}
+          title={
+            stackOutdated ? "Stack updates available" : "Inference stack status & updates"
+          }
+          aria-label={
+            stackOutdated ? "Stack updates available" : "Inference stack status and updates"
+          }
+        >
+          <IconStackUpdate />
+          {stackOutdated ? <span className={styles.stackBadge} aria-hidden /> : null}
+        </button>
         <button
           type="button"
           className={styles.gearBtn}
