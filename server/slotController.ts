@@ -26,6 +26,8 @@ import {
   detectSparkContainerReuseInLine,
   pushLogLine,
 } from "./slotControllerLog.js";
+import { scheduleAutoRestart } from "./slotControllerAutoRestart.js";
+import { outcomeForChildClose } from "./slotControllerClose.js";
 import type {
   LogBroadcast,
   SlotRunOpts,
@@ -138,30 +140,18 @@ export class SlotController {
   }
 
   private scheduleAutoRestart(): void {
-    this.cancelAutoRestart();
-    if (!this.autoRestartEnabled || !this.lastRunOpts) return;
-    const cooldown = this.cfg.autoRestartCooldownMs;
-    this.autoRestartAtMs = Date.now() + cooldown;
-    this.lastError = "Process exited; auto-restarting…";
-    this.broadcastState();
-    this.autoRestartTimer = setTimeout(() => {
-      this.autoRestartTimer = null;
-      this.autoRestartAtMs = null;
-      const opts = this.lastRunOpts;
-      if (!opts || !this.autoRestartEnabled) {
-        this.broadcastState();
-        return;
-      }
-      console.info(
-        `[recipe-deck] auto-restarting recipe after cooldown: ${opts.recipeStem}`,
-      );
-      void this.run(opts).catch((e) => {
-        this.lastError =
-          e instanceof Error ? e.message : `Auto-restart failed: ${String(e)}`;
-        this.phase = "ERROR";
-        this.broadcastState();
-      });
-    }, cooldown);
+    scheduleAutoRestart({
+      enabled: this.autoRestartEnabled,
+      lastRunOpts: this.lastRunOpts,
+      cooldownMs: this.cfg.autoRestartCooldownMs,
+      cancel: () => this.cancelAutoRestart(),
+      setCountdown: (atMs) => { this.autoRestartAtMs = atMs; },
+      setTimer: (t) => { this.autoRestartTimer = t; },
+      setLastError: (msg) => { this.lastError = msg; },
+      setPhase: (p) => { this.phase = p; },
+      broadcast: () => this.broadcastState(),
+      run: (runOpts) => this.run(runOpts),
+    });
   }
 
   private appendRawLogLine(line: string): void {
@@ -242,20 +232,29 @@ export class SlotController {
     this.flushStreamBuf();
     this.exitCode = code;
     this.clearBootWatchdog();
-    if (this.intentionalStop) {
-      this.phase = "IDLE";
-      this.intentionalStop = false;
-      this.recipeModelId = null;
-      this.cancelAutoRestart();
-    } else if (this.phase === "BOOTING" || this.phase === "HEALTHY") {
-      this.phase = "ERROR";
-      if (!this.lastError) {
-        this.lastError =
-          code === 0
-            ? "Process exited unexpectedly"
-            : `Exit code ${code ?? "?"}`;
+    const outcome = outcomeForChildClose({
+      intentionalStop: this.intentionalStop,
+      launchKind: this.launchKind,
+      phase: this.phase,
+      code,
+      lastError: this.lastError,
+      autoRestartEnabled: this.autoRestartEnabled,
+    });
+    if (outcome.kind === "idle") {
+      if (this.intentionalStop) {
+        this.intentionalStop = false;
+        this.recipeModelId = null;
       }
-      if (this.autoRestartEnabled) this.scheduleAutoRestart();
+      this.phase = "IDLE";
+      this.cancelAutoRestart();
+    } else if (outcome.kind === "handoff") {
+      this.phase = outcome.phase;
+      this.lastError = null;
+      this.cancelAutoRestart();
+    } else {
+      this.phase = "ERROR";
+      this.lastError = outcome.message;
+      if (outcome.autoRestart) this.scheduleAutoRestart();
     }
     this.child = null;
     this.bootStartedAt = null;
