@@ -22,9 +22,9 @@ export function imageIsOutdated(opts: {
   const local = normalizeDigest(opts.localRepoDigest);
   const hub = normalizeDigest(opts.hubDigest);
   if (local && hub) return local !== hub;
-  // Hub unknown → do not flag outdated solely on missing Hub probe.
-  if (!hub) return false;
-  return true;
+  // Hub unknown, or local image present without a RepoDigest (common after
+  // docker load) → do not false-alarm "outdated".
+  return false;
 }
 
 /** Parse `sparkrun, version X` / `sparkrun version X` style CLI output. */

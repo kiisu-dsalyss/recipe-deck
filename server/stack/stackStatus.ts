@@ -14,6 +14,7 @@ import {
 import {
   HUB_RUNNER_IMAGE,
   PYPI_SPARKRUN,
+  SCRIPT_SYNC_PATHS,
   TRACKED_IMAGE_TAG,
   UPSTREAM_GIT_REF,
   stackUpdateMockEnabled,
@@ -162,9 +163,21 @@ async function probeScripts(sparkRoot: string): Promise<StackScriptsStatus> {
     const behind = Number.parseInt(parts[1] ?? "", 10);
     if (Number.isFinite(behind)) {
       base.behind = behind;
-      base.outdated = behind > 0;
     }
   }
+  // Outdated only when synced tooling files differ from upstream — not when the
+  // whole custom branch is merely "behind" origin/main.
+  const fileDiff = await execCapture("git", [
+    "-C",
+    sparkRoot,
+    "diff",
+    "--quiet",
+    UPSTREAM_GIT_REF,
+    "--",
+    ...SCRIPT_SYNC_PATHS,
+  ]);
+  // git diff --quiet: 0 same, 1 different, other = error (treat as not outdated)
+  base.outdated = fileDiff.code === 1;
   return base;
 }
 
@@ -281,7 +294,8 @@ export async function collectStackStatus(
   };
 
   const snap = await readCurrentSnapshot(cfg.logDir);
-  const anyOutdated = images.outdated || sparkrun.outdated;
+  const anyOutdated =
+    images.outdated || sparkrun.outdated || scripts.outdated;
 
   return {
     checkedAt: new Date().toISOString(),

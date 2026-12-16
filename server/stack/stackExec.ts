@@ -77,7 +77,29 @@ export async function dockerInspectImage(ref: string): Promise<{
   }
 }
 
-/** Prefer arm64/linux digest from `docker buildx imagetools inspect`. */
+/**
+ * Parse Hub digest from `docker buildx imagetools inspect` text.
+ * Prefer the multi-arch **index** Digest (matches local RepoDigests after pull).
+ * Never return an `unknown/unknown` attestation manifest digest.
+ */
+export function parseHubImageDigest(imagetoolsStdout: string): string | null {
+  const beforeManifests =
+    imagetoolsStdout.split(/\nManifests:\s*\n/i)[0] ?? imagetoolsStdout;
+  const index = /Digest:\s*(sha256:[a-f0-9]{64})/i.exec(beforeManifests);
+  if (index?.[1]) return index[1].toLowerCase();
+
+  // Fallback: linux/arm64 platform Name@digest (skip unknown/unknown).
+  const blocks = imagetoolsStdout.split(/\n\s*Name:\s*/i).slice(1);
+  for (const block of blocks) {
+    const dig = /@(sha256:[a-f0-9]{64})/i.exec(block)?.[1];
+    if (!dig) continue;
+    if (/Platform:\s*unknown\/unknown/i.test(block)) continue;
+    if (/Platform:\s*linux\/arm64/i.test(block)) return dig.toLowerCase();
+  }
+  return null;
+}
+
+/** Hub image digest for freshness compare (index digest when available). */
 export async function hubArm64Digest(hubRef: string): Promise<{
   digest: string | null;
   error?: string;
@@ -90,21 +112,8 @@ export async function hubArm64Digest(hubRef: string): Promise<{
   if (r.code !== 0) {
     return { digest: null, error: r.stderr.trim() || "imagetools inspect failed" };
   }
-  const text = r.stdout;
-  // Match platform linux/arm64 block then its Name: …@sha256:
-  const armBlock =
-    /Platform:\s*linux\/arm64[\s\S]*?Name:\s*\S+@(sha256:[a-f0-9]{64})/i.exec(
-      text,
-    ) ??
-    /Name:\s*\S+@(sha256:[a-f0-9]{64})[\s\S]*?Platform:\s*linux\/arm64/i.exec(
-      text,
-    );
-  if (armBlock?.[1]) return { digest: armBlock[1].toLowerCase() };
-
-  const any =
-    /Digest:\s*(sha256:[a-f0-9]{64})/i.exec(text) ??
-    /@(sha256:[a-f0-9]{64})/i.exec(text);
-  if (any?.[1]) return { digest: any[1].toLowerCase() };
+  const digest = parseHubImageDigest(r.stdout);
+  if (digest) return { digest };
   return { digest: null, error: "could not parse hub digest" };
 }
 
