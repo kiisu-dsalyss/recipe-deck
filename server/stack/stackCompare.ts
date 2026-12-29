@@ -11,20 +11,32 @@ export function normalizeDigest(raw: string | null | undefined): string | null {
 
 /**
  * True when local image should be treated as outdated vs Hub.
- * Missing local image is outdated. Prefer digest compare; fall back to unequal ids.
+ * Missing local image is outdated. Prefer digest compare.
+ * After docker load a peer often has no RepoDigest — then compare image ids
+ * to the head host so a stale peer is not reported current.
  */
 export function imageIsOutdated(opts: {
   localMissing: boolean;
   localRepoDigest: string | null;
   hubDigest: string | null;
+  localImageId?: string | null;
+  referenceImageId?: string | null;
 }): boolean {
   if (opts.localMissing) return true;
   const local = normalizeDigest(opts.localRepoDigest);
   const hub = normalizeDigest(opts.hubDigest);
   if (local && hub) return local !== hub;
-  // Hub unknown, or local image present without a RepoDigest (common after
-  // docker load) → do not false-alarm "outdated".
+  const localId = normalizeImageId(opts.localImageId);
+  const refId = normalizeImageId(opts.referenceImageId);
+  if (localId && refId) return localId !== refId;
+  // Hub unknown, or local image present without a RepoDigest and no peer id
+  // to compare → do not false-alarm "outdated".
   return false;
+}
+
+function normalizeImageId(raw: string | null | undefined): string | null {
+  if (!raw?.trim()) return null;
+  return normalizeDigest(raw) ?? raw.trim().toLowerCase();
 }
 
 /** Parse `sparkrun, version X` / `sparkrun version X` style CLI output. */

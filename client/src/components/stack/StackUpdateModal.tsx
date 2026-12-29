@@ -178,9 +178,7 @@ export function StackUpdateModal(props: StackUpdateModalProps): ReactElement {
                     <span
                       className={`${styles.badge} ${status.scripts.outdated ? styles.badgeWarn : styles.badgeOk}`}
                     >
-                      {status.scripts.outdated
-                        ? `${status.scripts.behind ?? "?"} behind`
-                        : "In sync"}
+                      {status.scripts.outdated ? "Update available" : "In sync"}
                     </span>
                   </div>
                   {rowUpdate("scripts", true)}
@@ -192,6 +190,9 @@ export function StackUpdateModal(props: StackUpdateModalProps): ReactElement {
                 </p>
                 <p className={styles.hostLine}>
                   Updates tooling scripts from upstream only (not recipes/).
+                  {status.scripts.behind != null
+                    ? ` Branch is ${status.scripts.behind} commits behind ${status.scripts.upstreamRef}.`
+                    : ""}
                 </p>
               </section>
 

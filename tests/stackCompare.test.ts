@@ -58,6 +58,31 @@ describe("stackCompare", () => {
       }),
       false,
     );
+    // Peer after docker load: compare image id to the head host.
+    assert.equal(
+      imageIsOutdated({
+        localMissing: false,
+        localRepoDigest: null,
+        hubDigest: "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        localImageId:
+          "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        referenceImageId:
+          "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      }),
+      true,
+    );
+    assert.equal(
+      imageIsOutdated({
+        localMissing: false,
+        localRepoDigest: null,
+        hubDigest: "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        localImageId:
+          "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        referenceImageId:
+          "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      }),
+      false,
+    );
   });
 
   it("parses sparkrun versions and compares", () => {

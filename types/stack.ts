@@ -127,4 +127,6 @@ export interface StackSnapshotFile {
     /** Relative path under the snapshot files/ directory. */
     backupRelativePath: string;
   }[];
+  /** Sync roots used for this snapshot; omitted on older snapshots. */
+  scriptPaths?: string[];
 }

@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { StackSnapshotFile, StackSnapshotSummary } from "../../types/stack.js";
+import { listLocalSyncFiles } from "./stackScripts.js";
 
 const SNAP_DIR = "stack-snapshots";
 const CURRENT = "current.json";
@@ -59,6 +60,10 @@ export async function writeSnapshot(
   await fs.writeFile(curPath, `${JSON.stringify(snap, null, 2)}\n`, "utf8");
 }
 
+function backupName(rel: string): string {
+  return rel.replace(/[\\/]/g, "__");
+}
+
 export async function backupScriptFiles(
   logDir: string,
   stamp: string,
@@ -68,17 +73,21 @@ export async function backupScriptFiles(
   const dir = await ensureSnapshotDir(logDir);
   const filesDir = path.join(dir, `files-${stamp}`);
   await fs.mkdir(filesDir, { recursive: true });
+  const files = await listLocalSyncFiles(sparkRoot, relativePaths);
   const out: StackSnapshotFile["scripts"] = [];
-  for (const rel of relativePaths) {
+  for (const rel of files) {
     if (rel.includes("..") || path.isAbsolute(rel)) continue;
     const src = path.join(sparkRoot, rel);
-    const destRel = rel.replace(/[\\/]/g, "__");
+    const destRel = backupName(rel);
     const dest = path.join(filesDir, destRel);
     try {
       await fs.copyFile(src, dest);
-      out.push({ relativePath: rel, backupRelativePath: path.join(`files-${stamp}`, destRel) });
+      out.push({
+        relativePath: rel,
+        backupRelativePath: path.join(`files-${stamp}`, destRel),
+      });
     } catch {
-      /* skip missing */
+      /* skip unreadable */
     }
   }
   return out;
@@ -88,8 +97,10 @@ export async function restoreScriptFiles(
   logDir: string,
   sparkRoot: string,
   scripts: StackSnapshotFile["scripts"],
+  syncPaths?: string[],
 ): Promise<void> {
   const dir = snapshotDir(logDir);
+  const keep = new Set(scripts.map((s) => s.relativePath));
   for (const s of scripts) {
     if (s.relativePath.includes("..") || s.backupRelativePath.includes("..")) {
       continue;
@@ -98,5 +109,15 @@ export async function restoreScriptFiles(
     const dest = path.join(sparkRoot, s.relativePath);
     await fs.mkdir(path.dirname(dest), { recursive: true });
     await fs.copyFile(src, dest);
+  }
+  if (!syncPaths || syncPaths.length === 0) return;
+  const current = await listLocalSyncFiles(sparkRoot, syncPaths);
+  for (const rel of current) {
+    if (keep.has(rel)) continue;
+    try {
+      await fs.unlink(path.join(sparkRoot, rel));
+    } catch {
+      /* already gone */
+    }
   }
 }

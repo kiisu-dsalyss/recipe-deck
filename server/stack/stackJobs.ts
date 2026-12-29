@@ -13,11 +13,14 @@ import {
   SCRIPT_SYNC_PATHS,
   TRACKED_ALIAS_TAGS,
   TRACKED_IMAGE_TAG,
-  UPSTREAM_GIT_REF,
 } from "./stackConstants.js";
+import { copyTrackedImageToPeers } from "./stackCopy.js";
 import { execCapture, spawnLogged, sshCapture } from "./stackExec.js";
 import { resolveStackPeers } from "./stackPeers.js";
-import { resolvePeerCopyTargets } from "./stackPeerTransfer.js";
+import {
+  assertCopyHelpersPresent,
+  checkoutToolingFromUpstream,
+} from "./stackScripts.js";
 import {
   backupScriptFiles,
   restoreScriptFiles,
@@ -145,6 +148,9 @@ async function snapshotBeforeUpdate(
     images,
     sparkrun,
     scripts,
+    scriptPaths: components.includes("scripts")
+      ? [...SCRIPT_SYNC_PATHS]
+      : undefined,
   };
   await writeSnapshot(cfg.logDir, snap);
   log(`snapshot written (${snap.createdAt})`);
@@ -168,28 +174,14 @@ async function updateImages(
   if (cfg.dockerImageAliases.length > 0) {
     await ensureDockerImageAliases(cfg.dockerImageAliases);
   }
-  if (peers.remoteHosts.length > 0) {
-    const targets = await resolvePeerCopyTargets(cfg, peers, log);
-    if (targets.length === 0) return;
-    const hosts = targets.map((t) => t.copyHost).join(",");
-    for (const t of targets) {
-      log(
-        `copy-to ${t.copyHost} (${t.path}${t.path === "cx7" ? ` via mgmt ${t.managementHost}` : ""})`,
-      );
-    }
-    const args = [
-      "-t",
-      TRACKED_IMAGE_TAG,
-      "--no-build",
-      "--copy-to",
-      hosts,
-      "--copy-parallel",
-    ];
-    if (peers.sshUser) {
-      args.push("-u", peers.sshUser);
-    }
-    await runBuildAndCopy(cfg, args, log, onChild);
-  }
+  await assertCopyHelpersPresent(cfg.sparkVllmRoot);
+  await copyTrackedImageToPeers({
+    cfg,
+    peers,
+    log,
+    onChild,
+    runBuildAndCopy,
+  });
 }
 
 async function updateSparkrun(
@@ -241,33 +233,8 @@ async function updateSparkrun(
   }
 }
 
-async function updateScripts(
-  cfg: AppConfig,
-  log: JobLogFn,
-): Promise<void> {
-  log(`git fetch origin main`);
-  const fetch = await execCapture(
-    "git",
-    ["-C", cfg.sparkVllmRoot, "fetch", "origin", "main"],
-    { timeoutMs: 120_000 },
-  );
-  if (fetch.code !== 0) {
-    throw new Error(fetch.stderr.trim() || "git fetch failed");
-  }
-  for (const rel of SCRIPT_SYNC_PATHS) {
-    log(`checkout ${UPSTREAM_GIT_REF} -- ${rel}`);
-    const r = await execCapture("git", [
-      "-C",
-      cfg.sparkVllmRoot,
-      "checkout",
-      UPSTREAM_GIT_REF,
-      "--",
-      rel,
-    ]);
-    if (r.code !== 0) {
-      log(`warn: ${rel}: ${r.stderr.trim() || "checkout failed"}`);
-    }
-  }
+async function updateScripts(cfg: AppConfig, log: JobLogFn): Promise<void> {
+  await checkoutToolingFromUpstream(cfg.sparkVllmRoot, log);
 }
 
 export async function runStackUpdate(opts: {
@@ -285,6 +252,12 @@ export async function runStackUpdate(opts: {
   await snapshotBeforeUpdate(cfg, components, log);
   if (isCancelled()) throw new Error("cancelled");
 
+  // Sync tooling before image copy so build-and-copy.sh has current helpers.
+  if (components.includes("scripts")) {
+    log("=== scripts ===");
+    await updateScripts(cfg, log);
+    if (isCancelled()) throw new Error("cancelled");
+  }
   if (components.includes("images")) {
     log("=== images ===");
     await updateImages(cfg, log, setChild);
@@ -294,10 +267,6 @@ export async function runStackUpdate(opts: {
     log("=== sparkrun ===");
     await updateSparkrun(cfg, log, setChild);
     if (isCancelled()) throw new Error("cancelled");
-  }
-  if (components.includes("scripts")) {
-    log("=== scripts ===");
-    await updateScripts(cfg, log);
   }
   log("update complete");
 }
@@ -320,19 +289,13 @@ export async function runStackRollback(opts: {
     if (cfg.dockerImageAliases.length > 0) {
       await ensureDockerImageAliases(cfg.dockerImageAliases);
     }
-    if (peers.remoteHosts.length > 0) {
-      const hosts = peers.remoteHosts.map((h) => h.id).join(",");
-      const args = [
-        "-t",
-        TRACKED_IMAGE_TAG,
-        "--no-build",
-        "--copy-to",
-        hosts,
-        "--copy-parallel",
-      ];
-      if (peers.sshUser) args.push("-u", peers.sshUser);
-      await runBuildAndCopy(cfg, args, log, setChild);
-    }
+    await copyTrackedImageToPeers({
+      cfg,
+      peers,
+      log,
+      onChild: setChild,
+      runBuildAndCopy,
+    });
     if (isCancelled()) throw new Error("cancelled");
   }
 
@@ -384,7 +347,12 @@ export async function runStackRollback(opts: {
 
   if (snap.scripts.length > 0) {
     log("=== rollback scripts ===");
-    await restoreScriptFiles(cfg.logDir, cfg.sparkVllmRoot, snap.scripts);
+    await restoreScriptFiles(
+      cfg.logDir,
+      cfg.sparkVllmRoot,
+      snap.scripts,
+      snap.scriptPaths,
+    );
   }
   log("rollback complete");
 }

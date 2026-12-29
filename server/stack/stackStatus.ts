@@ -14,11 +14,11 @@ import {
 import {
   HUB_RUNNER_IMAGE,
   PYPI_SPARKRUN,
-  SCRIPT_SYNC_PATHS,
   TRACKED_IMAGE_TAG,
   UPSTREAM_GIT_REF,
   stackUpdateMockEnabled,
 } from "./stackConstants.js";
+import { toolingPathsOutdated } from "./stackScripts.js";
 import {
   dockerInspectImage,
   execCapture,
@@ -167,17 +167,12 @@ async function probeScripts(sparkRoot: string): Promise<StackScriptsStatus> {
   }
   // Outdated only when synced tooling files differ from upstream — not when the
   // whole custom branch is merely "behind" origin/main.
-  const fileDiff = await execCapture("git", [
-    "-C",
-    sparkRoot,
-    "diff",
-    "--quiet",
-    UPSTREAM_GIT_REF,
-    "--",
-    ...SCRIPT_SYNC_PATHS,
-  ]);
-  // git diff --quiet: 0 same, 1 different, other = error (treat as not outdated)
-  base.outdated = fileDiff.code === 1;
+  try {
+    base.outdated = await toolingPathsOutdated(sparkRoot);
+  } catch (e) {
+    base.error = e instanceof Error ? e.message : String(e);
+    base.outdated = false;
+  }
   return base;
 }
 
@@ -235,6 +230,8 @@ export async function collectStackStatus(
         localMissing: rem.missing,
         localRepoDigest: rem.repoDigest,
         hubDigest: hub.digest,
+        localImageId: rem.id,
+        referenceImageId: localImg.id,
       });
       imageHosts.push({
         hostId: h.id,
