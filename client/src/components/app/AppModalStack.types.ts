@@ -3,11 +3,31 @@ import type {
   AppSettingsSaveBody,
   CurrentRecipeState,
 } from "../../api/client";
-import type { RecipeDeckPathsPayload, RecipeListItem } from "../../../../types/index.js";
+import type {
+  RecipeDeckPathsPayload,
+  RecipeListItem,
+  StackComponentId,
+  StackStatusPayload,
+} from "../../../../types/index.js";
+import type { StackConfirm } from "./StackConfirmModals";
 
 export interface AppModalStackProps {
   helpOpen: boolean;
   onCloseHelp: () => void;
+  stackOpen: boolean;
+  onCloseStack: () => void;
+  stackStatus: StackStatusPayload | null;
+  stackStatusLoading: boolean;
+  stackStatusError: string | null;
+  stackLogText: string;
+  onRefreshStack: () => void;
+  onRequestStackUpdate: (target: "all" | StackComponentId[]) => void;
+  onRequestStackRollback: () => void;
+  onCancelStackJob: () => void;
+  stackConfirm: StackConfirm | null;
+  onCancelStackConfirm: () => void;
+  onConfirmStackUpdate: (target: "all" | StackComponentId[]) => void;
+  onConfirmStackRollback: () => void;
   serverSettingsOpen: boolean;
   onCloseServerSettings: () => void;
   appSettings: AppSettingsPayload | null;

@@ -27,6 +27,15 @@ export class WsHub {
           text: snap,
         } satisfies ServerToClientMessage),
       );
+      const stackSnap = this.deck.stack.getLogSnapshot();
+      if (stackSnap) {
+        ws.send(
+          JSON.stringify({
+            type: "stack_log_snapshot",
+            text: stackSnap,
+          } satisfies ServerToClientMessage),
+        );
+      }
       ws.on("close", () => {
         this.clients.delete(ws);
       });
@@ -35,6 +44,11 @@ export class WsHub {
 
   broadcastLog(slot: SlotId, line: string): void {
     const msg: ServerToClientMessage = { type: "log", slot, line };
+    this.sendAll(msg);
+  }
+
+  broadcastStackLog(line: string): void {
+    const msg: ServerToClientMessage = { type: "stack_log", line };
     this.sendAll(msg);
   }
 

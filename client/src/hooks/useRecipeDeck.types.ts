@@ -10,6 +10,8 @@ export interface DeckUiState {
   payload: FullStatePayload | null;
   /** Log stream for the single managed runner. */
   logs: { a: string };
+  /** Log stream for stack update / rollback jobs. */
+  stackLogs: string;
   error: string | null;
   /** `undefined` until first load; then current token from server (empty string if none). */
   hfToken: string | undefined;

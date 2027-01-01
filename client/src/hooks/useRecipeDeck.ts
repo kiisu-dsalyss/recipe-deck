@@ -51,6 +51,7 @@ function wsUrl(): string {
 export function useRecipeDeck(): UseRecipeDeckResult {
   const [payload, setPayload] = useState<FullStatePayload | null>(null);
   const [logs, setLogs] = useState<{ a: string }>({ a: "" });
+  const [stackLogs, setStackLogs] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [hfToken, setHfToken] = useState<string | undefined>(undefined);
   const [appSettings, setAppSettings] = useState<AppSettingsPayload | null>(null);
@@ -111,6 +112,11 @@ export function useRecipeDeck(): UseRecipeDeckResult {
     }));
   }, []);
 
+  const appendStackLog = useCallback((line: string) => {
+    const chunk = line.endsWith("\n") ? line : `${line}\n`;
+    setStackLogs((prev) => (prev + chunk).slice(-500_000));
+  }, []);
+
   useEffect(() => {
     void refresh();
   }, [refresh]);
@@ -146,6 +152,14 @@ export function useRecipeDeck(): UseRecipeDeckResult {
         };
         if (msg.type === "log_snapshot" && msg.text !== undefined && msg.slot === "a") {
           setLogs({ a: msg.text.slice(-500_000) });
+          return;
+        }
+        if (msg.type === "stack_log_snapshot" && msg.text !== undefined) {
+          setStackLogs(msg.text.slice(-500_000));
+          return;
+        }
+        if (msg.type === "stack_log" && msg.line !== undefined) {
+          appendStackLog(msg.line);
           return;
         }
         if (msg.type === "log" && msg.line !== undefined) {
@@ -224,7 +238,7 @@ export function useRecipeDeck(): UseRecipeDeckResult {
       wsRef.current?.close();
       wsRef.current = null;
     };
-  }, [appendLog]);
+  }, [appendLog, appendStackLog]);
 
   const run = useCallback(
     async (args: Parameters<typeof api.postRun>[0]) => {
@@ -334,6 +348,7 @@ export function useRecipeDeck(): UseRecipeDeckResult {
   return {
     payload,
     logs,
+    stackLogs,
     error,
     hfToken,
     appSettings,

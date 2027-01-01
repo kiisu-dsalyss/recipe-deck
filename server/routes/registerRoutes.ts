@@ -29,6 +29,7 @@ import { ensureDockerImageAliases } from "../dockerImageAliases.js";
 import { RUNNER_API_SLOT, type RecipeRunOverrides, type SlotId } from "../../types/index.js";
 import { registerAutoStartRoutes } from "./registerAutoStartRoutes.js";
 import { registerDockerRoutes } from "./registerDockerRoutes.js";
+import { registerStackRoutes } from "./registerStackRoutes.js";
 
 /** Response body when a client sends legacy `slot: "b"` (or any id other than the single runner). */
 const LEGACY_SLOT_REJECT = {
@@ -312,6 +313,7 @@ export function registerRoutes(app: Express, deck: DeckService): void {
   });
 
   registerDockerRoutes(app, deck);
+  registerStackRoutes(app, deck);
 
   app.get("/api/settings/hf-token", async (_req: Request, res: Response) => {
     const token = await readHfTokenFromFile(deck.paths.envFile);

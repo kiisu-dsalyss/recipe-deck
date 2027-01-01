@@ -27,3 +27,19 @@ export type {
   AppSettingsPayload,
 } from "./api.js";
 export type { ServerToClientMessage } from "./ws.js";
+export type {
+  StackComponentId,
+  StackJobKind,
+  StackJobPhase,
+  StackHostImageStatus,
+  StackImagesStatus,
+  StackHostSparkrunStatus,
+  StackSparkrunStatus,
+  StackScriptsStatus,
+  StackClusterSummary,
+  StackSnapshotSummary,
+  StackStatusPayload,
+  StackJobPayload,
+  StackUpdateBody,
+  StackSnapshotFile,
+} from "./stack.js";

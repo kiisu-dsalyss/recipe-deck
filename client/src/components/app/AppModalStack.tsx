@@ -2,13 +2,36 @@ import type { ReactElement } from "react";
 import { ConfirmModal } from "../modals/ConfirmModal";
 import { HelpModal } from "../modals/HelpModal";
 import { ServerSettingsModal } from "../settings/ServerSettingsModal";
+import { StackUpdateModal } from "../stack/StackUpdateModal";
 import { basenamePath } from "../../lib/pathBasename";
 import type { AppModalStackProps } from "./AppModalStack.types";
+import { StackConfirmModals } from "./StackConfirmModals";
 
 export function AppModalStack(props: AppModalStackProps): ReactElement {
   return (
     <>
       {props.helpOpen ? <HelpModal onClose={props.onCloseHelp} /> : null}
+
+      {props.stackOpen ? (
+        <StackUpdateModal
+          status={props.stackStatus}
+          statusLoading={props.stackStatusLoading}
+          statusError={props.stackStatusError}
+          logText={props.stackLogText}
+          onClose={props.onCloseStack}
+          onRefresh={props.onRefreshStack}
+          onRequestUpdate={props.onRequestStackUpdate}
+          onRequestRollback={props.onRequestStackRollback}
+          onCancelJob={props.onCancelStackJob}
+        />
+      ) : null}
+
+      <StackConfirmModals
+        confirm={props.stackConfirm}
+        onCancel={props.onCancelStackConfirm}
+        onConfirmUpdate={props.onConfirmStackUpdate}
+        onConfirmRollback={props.onConfirmStackRollback}
+      />
 
       {props.serverSettingsOpen ? (
         <ServerSettingsModal
